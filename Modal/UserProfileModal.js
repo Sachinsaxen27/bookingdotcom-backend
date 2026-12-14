@@ -1,0 +1,201 @@
+const express = require('express')
+const User = require('../Schema/UserProfileSchema')
+const router = express.Router()
+const bcrypt = require("bcrypt")
+const jwt = require("jsonwebtoken")
+const UserProfileMiddleware = require('../Middleware/UserProfileMiddleware')
+// const fetchuser = require('../middleware/fetchuser')
+const { body, validationResult } = require('express-validator')
+
+// ROUTE 1 FOR USER CREATION
+router.post('/user-signup', [
+    body('name')
+        .trim()
+        .isLength({ min: 3, max: 25 })
+        .withMessage('Name must be between 3 and 25 characters'),
+
+    body('username')
+        .trim()
+        .isLength({ min: 6 })
+        .withMessage('Username must be at least 6 characters'),
+
+    body('email')
+        .trim()
+        .isEmail()
+        .withMessage('Enter a valid email address'),
+
+    body('password')
+        .isLength({ min: 6 })
+        .withMessage('Password must be at least 6 characters'),
+
+    body('mobile')
+        .trim()
+        .matches(/^\+[1-9]\d{9,14}$/)
+        .withMessage('Enter a valid international mobile number'),
+], async (req, res) => {
+    let success = false
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        //  .log(errors)
+        return res.status(400).json({ success, errors: errors.array() });
+    }
+    try {
+        console.log(req.body)
+        let user = await User.findOne({ mobile: req.body.mobile })
+        if (user) {
+            return res.status(400).json({ success, msg: "Mobile number already exist" });
+        }
+        user = await User.findOne({ email: req.body.email })
+        if (user) {
+            return res.status(400).json({ success, msg: "Email number already exist" });
+        }
+        user = await User.findOne({ username: req.body.username })
+        if (user) {
+            return res.status(400).json({ success, msg: "Username number already exist" });
+        }
+        const salt = await bcrypt.genSalt(10)
+        const secpass = await bcrypt.hash(req.body.password, salt)
+        user = await User.create({
+            name: req.body.name,
+            secert_code: req.body.secert_code,
+            password: secpass,
+            email: req.body.email,
+            mobile: req.body.mobile,
+            user_dob: req.body.user_dob,
+            address: req.body.address,
+            username: req.body.username
+        })
+        const data = {
+            user: {
+                id: user.id
+            }
+        }
+        const jwt_Sign = process.env.SECRET_SIGN
+        const jwttoken = jwt.sign(data, jwt_Sign)
+        success = true
+        res.status(200).json({ success, jwttoken, msg: "Your account is successfully created" })
+    } catch (error) {
+        res.status(500).send(error, "Some Error Occurred")
+    }
+
+})
+// ROUTER 2 FOR USER LOGIN
+router.post("/user-login", async (req, res) => {
+    // For Checking the error or not in your send data
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) { return res.status(400).json({ errors: errors.array() }); }
+    // Defactoring the password or email from the database as password or email
+    const { password, email, secert_code, username } = req.body
+    let success = false
+    try {
+        // finding the email
+        let user
+        if (email) {
+            user = await User.findOne({ email });
+            if (!user) {
+                return res.status(400).json({
+                    success: false,
+                    error: "Incorrect information",
+                });
+            }
+        } else {
+            user = await User.findOne({ username })
+            if (!user) {
+                return res.status(400).json({
+                    success: false,
+                    error: "Incorrect information",
+                });
+            }
+        }
+
+        // Login using secret code
+        if (secert_code) {
+            console.log(user?.secert_code)
+            if (user.secert_code !== Number(secert_code)) {
+                return res.status(400).json({
+                    success: false,
+                    error: "Incorrect information",
+                });
+            }
+        }
+        // Login using password
+        else {
+            const passwordCompare = await bcrypt.compare(password, user.password);
+
+            if (!passwordCompare) {
+                return res.status(400).json({
+                    success: false,
+                    error: "Incorrect information",
+                });
+            }
+        }
+        const payload = {
+            user: {
+                id: user.id
+            }
+        }
+        const jwt_Sign = process.env.SECRET_SIGN
+        const auth_token = jwt.sign(payload, jwt_Sign)
+        return res.status(200).json({ success: true, auth_token, msg: "Login successfull" })
+    } catch (error) {
+        console.log(error)
+        res.status(500).json(error)
+    }
+})
+// ROUTER 3 GET USER DATA
+router.get('/fetch-user-info', UserProfileMiddleware, async (req, res) => {
+    try {
+        const userId = req.user;
+        const user = await User.findById(userId).select('-password -secert_code -__v')
+        console.log(user)
+        res.json(user)
+    } catch (error) {
+        res.status(500).send("Some Error Occurred")
+    }
+
+})
+// ROUTE 4 SHOW USERLIST
+router.get('/showuser', async (req, res) => {
+    const result = await User.find({}, { name: 1, mobile: 1, email: 1, address: 1 }).select('-_id')
+    res.json(result)
+
+})
+router.put('/updateuseraddress/:id', async (req, res) => {
+    try {
+        const addressvalue = {
+            name: req.body.name,
+            mobileno: req.body.mobileno,
+            house_number: req.body.house_number,
+            city: req.body.city,
+            state: req.body.state,
+            landmark: req.body.landmark,
+            postal_code: req.body.pincode,
+            addresstype: req.body.addresstype,
+            area: req.body.area,
+            secondmobile: req.body.secondmobile
+        }
+        let user = await User.findById(req.params.id)
+        user.address.push(addressvalue);
+        await user.save();
+        user = await User.findById(req.params.id).select('-password -__v')
+        res.json({ user, success: true });
+    } catch (error) {
+        console.log('success', error)
+        res.status(500).json({ success: false, message: 'Server error' });
+    }
+})
+router.put('/updatepan/:id', async (req, res) => {
+    try {
+        const { panNumber, panimage } = req.body
+        const newpan = {}
+        if (panNumber) { newpan.panNumber = panNumber }
+        if (panimage) { newpan.panimage = panimage }
+        let success = false
+        let user = await User.findByIdAndUpdate(req.params.id, { $set: newpan }, { new: true })
+        success = true
+        res.status(200).json(success)
+    } catch (error) {
+        res.status(400).json(error)
+    }
+})
+module.exports = router
