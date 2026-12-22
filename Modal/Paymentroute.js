@@ -131,7 +131,7 @@ router.post("/order", async (req, res) => {
       bookingId: booking._id,
       userId: booking.userId,
       razorpayOrderId: order.id,
-      amount,
+      amount: booking.pricing.totalAmount,
       currency: booking.pricing.currency,
       paymentStatus: "PENDING",
     });
@@ -220,19 +220,36 @@ router.post("/verify", async (req, res) => {
     }
 
     // Verify payment directly with Razorpay
-    const razorpayPayment =
-      await razorpay.payments.fetch(paymentId);
+    // const razorpayPayment =
+    //   await razorpay.payments.fetch(paymentId);
+    let razorpayPayment = await razorpay.payments.fetch(paymentId);
+
+    if (razorpayPayment.status === "authorized") {
+      razorpayPayment = await razorpay.payments.capture(
+        paymentId,
+        razorpayPayment.amount,
+        razorpayPayment.currency
+      );
+    }
 
     const expectedAmount = Math.round(
       Number(paymentRecord.amount) * 100
     );
 
+    // console.log({
+    //   status: razorpayPayment.status,
+    //   rzpAmount: razorpayPayment.amount,
+    //   expectedAmount,
+    //   rzpOrder: razorpayPayment.order_id,
+    //   orderId,
+    // });
     if (
       razorpayPayment.order_id !== orderId ||
       razorpayPayment.status !== "captured" ||
       razorpayPayment.amount !== expectedAmount ||
       razorpayPayment.currency !== paymentRecord.currency
     ) {
+
       return res.status(400).json({
         success: false,
         message: "Payment not captured or amount mismatch",
@@ -249,7 +266,8 @@ router.post("/verify", async (req, res) => {
 
     // Update Payment schema
     paymentRecord.transactionId = paymentId;
-    paymentRecord.paymentMethod = razorpayPayment.method;
+    const methods = { upi: "UPI", card: "CARD", netbanking: "NET_BANKING", wallet: "WALLET" };
+    paymentRecord.paymentMethod = methods[razorpayPayment.method] || "OTHER";
     paymentRecord.paymentStatus = "SUCCESS";
     paymentRecord.paidAt = new Date();
 
@@ -274,6 +292,27 @@ router.post("/verify", async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Payment verification failed",
+    });
+  }
+});
+
+
+router.get("/booking/:id", async (req, res) => {
+  try {
+    let user = await Booking.find({ userId: req.params.id }).select("-razorpayOrderId -__v -_id");
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        msg: "Booking not found",
+      });
+    }
+    // console.log(user)
+    res.json(user)
+  } catch (error) {
+    console.error("Error fetching booking:", error);
+    return res.status(500).json({
+      success: false,
+      msg: "Internal server error",
     });
   }
 });

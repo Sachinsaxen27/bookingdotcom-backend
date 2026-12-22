@@ -1,30 +1,42 @@
-
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
 const bookingSchema = new Schema(
   {
+    bookingId: {
+      type: String,
+      required: true,
+    },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "userprofileschema",
       required: true,
     },
-
+    organizationId: {
+      type: mongoose.Schema.Types.ObjectId,
+       ref: "admin",
+      required: true,
+      index: true
+    },
+    busId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "busschema",
+      required: true,
+    },
     transportType: {
       type: String,
       enum: ["BUS", "TRAIN", "FLIGHT"],
-      required: true,
+      default: "BUS",
     },
 
     transportId: {
       type: mongoose.Schema.Types.ObjectId,
-      required: true,
       refPath: "transportModel",
     },
 
     transportModel: {
       type: String,
-      enum: ["Bus", "Train", "Flight"],
-      required: true,
+      enum: ["Bus", "Train", "Flight", "busschema"],
+      default: "busschema",
     },
 
     journey: {
@@ -43,6 +55,14 @@ const bookingSchema = new Schema(
       arrivalDate: {
         type: Date,
       },
+      departureTime: {
+        type: String,
+      },
+      arrivalTime: {
+        type: String,
+      },
+      pickupPoint: { type: String, trim: true },
+      dropPoint: { type: String, trim: true },
     },
 
     passengers: [
@@ -61,6 +81,7 @@ const bookingSchema = new Schema(
         },
         seatNumber: {
           type: String,
+          required: true,
         },
       },
     ],
@@ -124,11 +145,19 @@ const bookingSchema = new Schema(
       type: Date,
       default: Date.now,
     },
+    cancellationId: { type: String },
+    cancellationDate: { type: Date },
+    refundAmount: { type: Number },
+    lockExpiresAt: Date,
+    failureReason: String,
 
     cancellation: {
       cancelledAt: Date,
       reason: String,
       refundAmount: Number,
+      refundPercent: Number,
+      refundStatus: { type: String, enum: ["NOT_REQUIRED", "PENDING", "PROCESSED", "FAILED"] },
+      refundId: String,
     },
   },
   {
@@ -137,6 +166,9 @@ const bookingSchema = new Schema(
 );
 
 bookingSchema.index({ userId: 1, bookingDate: -1 });
-bookingSchema.index({ bookingId: 1 }, { unique: true });
-
+// sparse: old documents that have no bookingId do not collide on null
+bookingSchema.index({ bookingId: 1 }, { unique: true, sparse: true });
+bookingSchema.index({ bookingStatus: 1, lockExpiresAt: 1 });
+bookingSchema.index({ busId: 1, "journey.departureDate": 1 });
+bookingSchema.index({ organizationId: 1, bookingDate: -1 });
 module.exports = mongoose.model("Booking", bookingSchema);

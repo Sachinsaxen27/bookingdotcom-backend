@@ -40,7 +40,7 @@ router.post('/user-signup', [
         return res.status(400).json({ success, errors: errors.array() });
     }
     try {
-        console.log(req.body)
+        // console.log(req.body)
         let user = await User.findOne({ mobile: req.body.mobile })
         if (user) {
             return res.status(400).json({ success, msg: "Mobile number already exist" });
@@ -110,7 +110,7 @@ router.post("/user-login", async (req, res) => {
 
         // Login using secret code
         if (secert_code) {
-            console.log(user?.secert_code)
+            // console.log(user?.secert_code)
             if (user.secert_code !== Number(secert_code)) {
                 return res.status(400).json({
                     success: false,
@@ -147,7 +147,7 @@ router.get('/fetch-user-info', UserProfileMiddleware, async (req, res) => {
     try {
         const userId = req.user;
         const user = await User.findById(userId).select('-password -secert_code -__v')
-        console.log(user)
+        // console.log(user)
         res.json(user)
     } catch (error) {
         res.status(500).send("Some Error Occurred")
@@ -160,7 +160,65 @@ router.get('/showuser', async (req, res) => {
     res.json(result)
 
 })
-router.put('/updateuseraddress/:id', async (req, res) => {
+router.patch('/updateuser/passenger/:id', async (req, res) => {
+    try {
+        const passengerValue = {
+            name: req.body.name,
+            mobileno: req.body.mobileno,
+            passengerAge: req.body.passengerAge,
+            email: req.body.email,
+            isWhatsapp: req.body.isWhatsapp,
+            whatsappno: req.body.whatsappno,
+            passengerGender: req.body.passengerGender,
+            passenger_house_number:req.body.passenger_house_number,
+            passenger_area: req.body.passenger_area,
+            passenger_city: req.body.passenger_city,
+            passenger_state: req.body.passenger_state,
+            passenger_postal_code: req.body.passenger_postal_code,
+        }
+        let user = await User.findById(req.params.id)
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                msg: "User not found"
+            });
+        }
+
+        const passengerExists = user.passengers.some(
+            passenger =>
+                passenger.mobileno === passengerValue.mobileno
+        );
+
+        if (passengerExists) {
+            return res.status(400).json({
+                success: false,
+                msg: "Passenger already exists"
+            });
+        }
+
+        user.passengers.push(passengerValue);
+
+        await user.save();
+
+        user = await User.findById(req.params.id)
+            .select('-password -__v');
+
+        return res.status(200).json({
+            success: true,
+            msg: "Passenger added successfully",
+            user
+        });
+
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success: false,
+            message: 'Server error'
+        });
+    }
+})
+router.patch('/updateuseraddress/:id', async (req, res) => {
     try {
         const addressvalue = {
             name: req.body.name,

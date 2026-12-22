@@ -1,32 +1,22 @@
-
 const mongoose = require("mongoose");
 
 const paymentSchema = new mongoose.Schema(
   {
-    bookingId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Booking",
-      required: true,
-    },
+    // unique: exactly one payment record per booking (prevents duplicate payment records)
+    bookingId: { type: mongoose.Schema.Types.ObjectId, ref: "Booking", required: true, unique: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "userprofileschema", required: true },
 
-    userId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "userprofileschema",
-      required: true,
-    },
+    amount: { type: Number, required: true },          // rupees
+    currency: { type: String, default: "INR" },
 
-    amount: {
-      type: Number,
-      required: true,
-    },
+    razorpayOrderId: { type: String, required: true, unique: true, index: true },
+    transactionId: String,                              // Razorpay payment ID
 
     paymentMethod: {
       type: String,
-      enum: ["UPI", "CARD", "NET_BANKING", "WALLET"],
+      enum: ["UPI", "CARD", "NET_BANKING", "WALLET", "OTHER"],
       default: null,
     },
-
-    transactionId: String,
 
     paymentStatus: {
       type: String,
@@ -35,10 +25,14 @@ const paymentSchema = new mongoose.Schema(
     },
 
     paidAt: Date,
+
+    // NEW
+    failureReason: String,
+    refundId: String,
+    refundAmount: Number,                               // rupees
+    refundedAt: Date,
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true }
 );
 
 module.exports = mongoose.model("Payment", paymentSchema);
