@@ -65,12 +65,20 @@ function buildSeatLayout(bus) {
         }
       }
     }
-    const upperRows = Math.ceil(Math.max(total - n, 0) / 3);
-    for (let r = 0; r < upperRows; r++) {
-      for (let slot = 0; slot < 3; slot++) {
-        if (n < total) berth('UPPER', n++, r + 1, slot);
+    const upperCount = Math.max(total - n, 0);
+    let pairBerths = upperCount - Math.min(upperCount, lowerRows);
+    for (let r = 0; r < lowerRows; r++) {
+      if (n < total) berth('UPPER', n++, r + 1, 0);
+      for (let slot = 1; slot <= 2 && pairBerths > 0; slot++, pairBerths--) {
+        berth('UPPER', n++, r + 1, slot);
       }
     }
+    // const upperRows = Math.ceil(Math.max(total - n, 0) / 3);
+    // for (let r = 0; r < upperRows; r++) {
+    //   for (let slot = 0; slot < 3; slot++) {
+    //     if (n < total) berth('UPPER', n++, r + 1, slot);
+    //   }
+    // }
   }
 
   // adjacency: the two double-side berths of the same deck + row

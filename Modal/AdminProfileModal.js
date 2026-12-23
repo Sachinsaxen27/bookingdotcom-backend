@@ -3,11 +3,11 @@ const Admin = require('../Schema/AdminSchema')
 const router = express.Router()
 const bcrypt = require("bcrypt")
 const jwt = require("jsonwebtoken")
-const Booking=require('../Schema/BookingSchema')
+const Booking = require('../Schema/BookingSchema')
 const AdminProfileMiddleware = require('../Middleware/AdminProfileMiddleware')
 // const fetchuser = require('../middleware/fetchuser')
 const { body, validationResult } = require('express-validator')
-
+const office = require('../Controllers/OfficeController');
 // ROUTE 1 FOR USER CREATION
 router.post('/admin-signup', [
     body('name')
@@ -150,10 +150,10 @@ router.post("/admin-login", async (req, res) => {
                 id: admin.id
             }
         }
-        const adminTransportType=admin?.adminTransportType
+        const adminTransportType = admin?.adminTransportType
         const jwt_Sign = process.env.SECRET_SIGN
         const auth_token = jwt.sign(payload, jwt_Sign)
-        return res.status(200).json({ success: true, auth_token, msg: "Login successfull",role:adminTransportType })
+        return res.status(200).json({ success: true, auth_token, msg: "Login successfull", role: adminTransportType })
     } catch (error) {
         console.log(error)
         res.status(500).json(error)
@@ -174,20 +174,23 @@ router.get('/fetch-admin-info', AdminProfileMiddleware, async (req, res) => {
 
 
 //ROUTER 4 FOR FETCH ALL THE TICKET BOOKED 
-router.get('/view-booked-ticket-admin',AdminProfileMiddleware,async(req,res)=>{
-    try{
-        const adminID=req.user
+router.get('/view-booked-ticket-admin', AdminProfileMiddleware, async (req, res) => {
+    try {
+        const adminID = req.user
         // console.log(adminID)
-        const bookedTicket=await Booking.find({organizationId:adminID}).sort({ created_at: -1 })
+        const bookedTicket = await Booking.find({ organizationId: adminID }).sort({ created_at: -1 }).populate('busId', 'busNumber operator')
         // console.log(bookedTicket)
-        res.status(200).json({status:true,data:bookedTicket,msg:"Here all the booked ticket"})
-    }catch(err){
+        res.status(200).json({ status: true, data: bookedTicket, msg: "Here all the booked ticket" })
+    } catch (err) {
         console.log(err.message)
         res.status(500).send("Server Error")
     }
 })
 
-
+router.get('/office/list', AdminProfileMiddleware, office.list);
+router.post('/office/add', AdminProfileMiddleware, office.add);
+router.patch('/office/update/:id', AdminProfileMiddleware, office.update);
+router.delete('/office/delete/:id', AdminProfileMiddleware, office.remove);
 
 // ROUTE 4 SHOW USERLIST
 router.get('/showuser', async (req, res) => {

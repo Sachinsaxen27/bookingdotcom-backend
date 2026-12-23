@@ -12,6 +12,8 @@ async function loadBus(busId) {
   if (!bus) throw new ApiError(404, 'BUS_NOT_FOUND', 'Bus not found');
   return bus;
 }
+const loadTrip = async (bus, { source, destination }) =>
+  (source && destination ? seats.findSegment(bus._id, source, destination) : {});
 
 // 1. POST /seats/inventory  (admin)  { busId, journeyDate, days? }
 exports.generateInventory = handle(async (req, res) => {
@@ -31,6 +33,7 @@ exports.generateInventory = handle(async (req, res) => {
 // 2. GET /seats?busId=&journeyDate=
 exports.getSeats = handle(async (req, res) => {
   const bus = await loadBus(req.query.busId);
+  const trip = await loadTrip(bus, req.query);
   const journeyDate = seats.parseJourneyDate(req.query.journeyDate);
   const { inventory } = await seats.getOrCreateInventory(bus, journeyDate);
   await flow.releaseExpiredLocks({ busId: bus._id, journeyDate }).catch((e) => console.error('lock cleanup failed', e.message));
@@ -39,18 +42,21 @@ exports.getSeats = handle(async (req, res) => {
     success: true,
     busId: bus._id,
     journeyDate: req.query.journeyDate,
-    seats: seats.describeSeats(fresh, bus),
+    seats: seats.describeSeats(fresh, bus, trip.fromKm, trip.toKm),
+    // seats: seats.describeSeats(fresh, bus),
   });
 });
 
 // 3. GET /seats/availability?busId=&journeyDate=
 exports.getAvailability = handle(async (req, res) => {
   const bus = await loadBus(req.query.busId);
+const trip = await loadTrip(bus, req.query);
   const journeyDate = seats.parseJourneyDate(req.query.journeyDate);
   await seats.getOrCreateInventory(bus, journeyDate);
   await flow.releaseExpiredLocks({ busId: bus._id, journeyDate }).catch((e) => console.error('lock cleanup failed', e.message));
   const inv = await Inventory.findOne({ busId: bus._id, journeyDate });
-  const all = seats.describeSeats(inv, bus);
+  const all = seats.describeSeats(inv, bus, trip.fromKm, trip.toKm);
+  // const all = seats.describeSeats(inv, bus);
   const available = all.filter((s) => s.status === 'AVAILABLE');
   res.json({
     success: true,

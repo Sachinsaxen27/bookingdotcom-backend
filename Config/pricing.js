@@ -43,10 +43,17 @@ function computeFare({ bus, baseFare, couponCode }) {
 const findCoupon = (code) => COUPONS.find((c) => c.code === String(code || '').trim().toUpperCase()) || null;
 
 function compute({ baseFare, busAc, coupon }) {
-  const discount = discountFor(coupon, baseFare);
-  const tax = round2((baseFare - discount) * (busAc ? GST_RATE_AC : 0));
-  const totalAmount = round2(baseFare - discount + tax + CONVENIENCE_FEE);
-  return { baseFare, tax, convenienceFee: CONVENIENCE_FEE, discount, totalAmount, currency: 'INR' };
+  const fare = round2(baseFare);
+  const discount = round2(discountFor(coupon, fare));
+  const tax = round2((fare - discount) * (busAc ? GST_RATE_AC : 0));
+  const totalAmount = round2(fare - discount + tax + CONVENIENCE_FEE);
+  return { baseFare: fare, tax, convenienceFee: CONVENIENCE_FEE, discount, totalAmount, currency: 'INR' };
 }
+// function compute({ baseFare, busAc, coupon }) {
+//   const discount = discountFor(coupon, baseFare);
+//   const tax = round2((baseFare - discount) * (busAc ? GST_RATE_AC : 0));
+//   const totalAmount = round2(baseFare - discount + tax + CONVENIENCE_FEE);
+//   return { baseFare, tax, convenienceFee: CONVENIENCE_FEE, discount, totalAmount, currency: 'INR' };
+// }
 
 module.exports = { computeFare, findCoupon, compute };

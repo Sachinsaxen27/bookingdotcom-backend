@@ -3,15 +3,6 @@ const flow = require('../Services/bookingFlowService');
 const { razorpay, hmacHex, safeEqualHex } = require('../Services/razorpayService');
 const { ApiError } = require('../Utils/apiError');
 
-/*
- * POST /payments/webhook  (no auth middleware; authenticated by Razorpay's signature)
- * Needs the RAW request body: see the express.json({ verify }) snippet in docs.
- * Dashboard events: payment.authorized, payment.captured, order.paid, payment.failed
- *
- * The payload is never trusted for state: the payment is re-fetched from Razorpay.
- * payment.failed is only recorded (the customer can retry on the same order inside Checkout);
- * seats are released by /payments/failure, or by the expiry job after Razorpay is checked.
- */
 exports.razorpayWebhook = async (req, res) => {
   try {
     const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
