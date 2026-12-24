@@ -27,7 +27,7 @@ app.use(cors({
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"]
+    allowedHeaders: ["Content-Type","Auth-Token","Authorization"]
 }));
 app.use(express.json({ limit: "10mb", extended: true }))
 app.use(express.urlencoded({ limit: "10mb", extended: true, parameterLimit: 50000 }))
