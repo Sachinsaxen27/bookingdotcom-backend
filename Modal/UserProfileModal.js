@@ -327,17 +327,17 @@ router.get('/showuser', async (req, res) => {
 // })
 
 // router.put('/updatepan/:id', async (req, res) => {
-    try {
-        const { panNumber, panimage } = req.body
-        const newpan = {}
-        if (panNumber) { newpan.panNumber = panNumber }
-        if (panimage) { newpan.panimage = panimage }
-        let success = false
-        let user = await User.findByIdAndUpdate(req.params.id, { $set: newpan }, { new: true })
-        success = true
-        res.status(200).json(success)
-    } catch (error) {
-        res.status(400).json(error)
-    }
+    // try {
+    //     const { panNumber, panimage } = req.body
+    //     const newpan = {}
+    //     if (panNumber) { newpan.panNumber = panNumber }
+    //     if (panimage) { newpan.panimage = panimage }
+    //     let success = false
+    //     let user = await User.findByIdAndUpdate(req.params.id, { $set: newpan }, { new: true })
+    //     success = true
+    //     res.status(200).json(success)
+    // } catch (error) {
+    //     res.status(400).json(error)
+    // }
 // })
 module.exports = router
