@@ -155,94 +155,178 @@ router.get('/fetch-user-info', UserProfileMiddleware, async (req, res) => {
 
 })
 // ROUTE 4 SHOW USERLIST
+router.post('/add-passenger', fetchuser, async (req, res) => {
+  try {
+    // copy only schema fields, skipping empty ones
+    const passenger = {}
+    for (const key of FIELDS) {
+      const value = req.body[key]
+      if (value !== undefined && value !== '') passenger[key] = value
+    }
+
+    const age = Number(passenger.passengerAge)
+    if (!passenger.name?.trim() || !passenger.passengerGender || !(age >= 0 && age <= 120)) {
+      return res.status(400).json({ message: 'Name, gender and a valid age are required' })
+    }
+
+    const user = await UserProfile.findByIdAndUpdate(
+      req.user.id,
+      { $push: { passengers: passenger } },
+      { new: true, runValidators: true }
+    ).select('passengers')
+
+    if (!user) return res.status(404).json({ message: 'User not found' })
+    res.status(201).json(user.passengers.at(-1))
+  } catch (error) {
+    const status = ['ValidationError', 'CastError'].includes(error.name) ? 400 : 500
+    res.status(status).json({ message: status === 400 ? 'Invalid passenger details' : 'Server error' })
+  }
+})
+
+router.get('/passengers', fetchuser, async (req, res) => {
+  try {
+    const user = await UserProfile.findById(req.user.id).select('passengers')
+    if (!user) return res.status(404).json({ message: 'User not found' })
+    res.json(user.passengers)
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+})
+router.put('/update-passenger/:id', fetchuser, async (req, res) => {
+  const { id } = req.params
+  if (!mongoose.isValidObjectId(id)) {
+    return res.status(400).json({ message: 'Invalid passenger id' })
+  }
+
+  const { name, passengerAge, passengerGender } = req.body
+  const age = Number(passengerAge)
+  if (!String(name || '').trim() || !passengerGender || passengerAge === '' || !(age >= 0 && age <= 120)) {
+    return res.status(400).json({ message: 'Name, gender and a valid age are required' })
+  }
+
+  const updates = {}
+  for (const key of FIELDS) {
+    if (req.body[key] !== undefined) updates[`passengers.$.${key}`] = req.body[key]
+  }
+
+  try {
+    const user = await UserProfile.findOneAndUpdate(
+      { _id: req.user.id, 'passengers._id': id },
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).select('passengers')
+
+    if (!user) return res.status(404).json({ message: 'Passenger not found' })
+    res.json(user.passengers.id(id))
+  } catch (error) {
+    const status = ['ValidationError', 'CastError'].includes(error.name) ? 400 : 500
+    res.status(status).json({ message: status === 400 ? 'Invalid passenger details' : 'Server error' })
+  }
+})
+router.delete('/remove-passenger/:id', fetchuser, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid passenger id' })
+  }
+  try {
+    await UserProfile.updateOne({ _id: req.user.id }, { $pull: { passengers: { _id: req.params.id } } })
+    res.json({ success: true })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+})
+
+
 router.get('/showuser', async (req, res) => {
     const result = await User.find({}, { name: 1, mobile: 1, email: 1, address: 1 }).select('-_id')
     res.json(result)
 
 })
-router.patch('/updateuser/passenger/:id', async (req, res) => {
-    try {
-        const passengerValue = {
-            name: req.body.name,
-            mobileno: req.body.mobileno,
-            passengerAge: req.body.passengerAge,
-            email: req.body.email,
-            isWhatsapp: req.body.isWhatsapp,
-            whatsappno: req.body.whatsappno,
-            passengerGender: req.body.passengerGender,
-            passenger_house_number:req.body.passenger_house_number,
-            passenger_area: req.body.passenger_area,
-            passenger_city: req.body.passenger_city,
-            passenger_state: req.body.passenger_state,
-            passenger_postal_code: req.body.passenger_postal_code,
-        }
-        let user = await User.findById(req.params.id)
 
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                msg: "User not found"
-            });
-        }
+// router.patch('/updateuser/passenger/:id', async (req, res) => {
+//     try {
+//         const passengerValue = {
+//             name: req.body.name,
+//             mobileno: req.body.mobileno,
+//             passengerAge: req.body.passengerAge,
+//             email: req.body.email,
+//             isWhatsapp: req.body.isWhatsapp,
+//             whatsappno: req.body.whatsappno,
+//             passengerGender: req.body.passengerGender,
+//             passenger_house_number:req.body.passenger_house_number,
+//             passenger_area: req.body.passenger_area,
+//             passenger_city: req.body.passenger_city,
+//             passenger_state: req.body.passenger_state,
+//             passenger_postal_code: req.body.passenger_postal_code,
+//         }
+//         let user = await User.findById(req.params.id)
 
-        const passengerExists = user.passengers.some(
-            passenger =>
-                passenger.mobileno === passengerValue.mobileno
-        );
+//         if (!user) {
+//             return res.status(404).json({
+//                 success: false,
+//                 msg: "User not found"
+//             });
+//         }
 
-        if (passengerExists) {
-            return res.status(400).json({
-                success: false,
-                msg: "Passenger already exists"
-            });
-        }
+//         const passengerExists = user.passengers.some(
+//             passenger =>
+//                 passenger.mobileno === passengerValue.mobileno
+//         );
 
-        user.passengers.push(passengerValue);
+//         if (passengerExists) {
+//             return res.status(400).json({
+//                 success: false,
+//                 msg: "Passenger already exists"
+//             });
+//         }
 
-        await user.save();
+//         user.passengers.push(passengerValue);
 
-        user = await User.findById(req.params.id)
-            .select('-password -__v');
+//         await user.save();
 
-        return res.status(200).json({
-            success: true,
-            msg: "Passenger added successfully",
-            user
-        });
+//         user = await User.findById(req.params.id)
+//             .select('-password -__v');
 
-    } catch (error) {
-        console.log(error);
-        return res.status(500).json({
-            success: false,
-            message: 'Server error'
-        });
-    }
-})
-router.patch('/updateuseraddress/:id', async (req, res) => {
-    try {
-        const addressvalue = {
-            name: req.body.name,
-            mobileno: req.body.mobileno,
-            house_number: req.body.house_number,
-            city: req.body.city,
-            state: req.body.state,
-            landmark: req.body.landmark,
-            postal_code: req.body.pincode,
-            addresstype: req.body.addresstype,
-            area: req.body.area,
-            secondmobile: req.body.secondmobile
-        }
-        let user = await User.findById(req.params.id)
-        user.address.push(addressvalue);
-        await user.save();
-        user = await User.findById(req.params.id).select('-password -__v')
-        res.json({ user, success: true });
-    } catch (error) {
-        console.log('success', error)
-        res.status(500).json({ success: false, message: 'Server error' });
-    }
-})
-router.put('/updatepan/:id', async (req, res) => {
+//         return res.status(200).json({
+//             success: true,
+//             msg: "Passenger added successfully",
+//             user
+//         });
+
+//     } catch (error) {
+//         console.log(error);
+//         return res.status(500).json({
+//             success: false,
+//             message: 'Server error'
+//         });
+//     }
+// })
+
+// router.patch('/updateuseraddress/:id', async (req, res) => {
+//     try {
+//         const addressvalue = {
+//             name: req.body.name,
+//             mobileno: req.body.mobileno,
+//             house_number: req.body.house_number,
+//             city: req.body.city,
+//             state: req.body.state,
+//             landmark: req.body.landmark,
+//             postal_code: req.body.pincode,
+//             addresstype: req.body.addresstype,
+//             area: req.body.area,
+//             secondmobile: req.body.secondmobile
+//         }
+//         let user = await User.findById(req.params.id)
+//         user.address.push(addressvalue);
+//         await user.save();
+//         user = await User.findById(req.params.id).select('-password -__v')
+//         res.json({ user, success: true });
+//     } catch (error) {
+//         console.log('success', error)
+//         res.status(500).json({ success: false, message: 'Server error' });
+//     }
+// })
+
+// router.put('/updatepan/:id', async (req, res) => {
     try {
         const { panNumber, panimage } = req.body
         const newpan = {}
@@ -255,5 +339,5 @@ router.put('/updatepan/:id', async (req, res) => {
     } catch (error) {
         res.status(400).json(error)
     }
-})
+// })
 module.exports = router
