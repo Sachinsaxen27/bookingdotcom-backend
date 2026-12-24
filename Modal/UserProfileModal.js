@@ -155,7 +155,7 @@ router.get('/fetch-user-info', UserProfileMiddleware, async (req, res) => {
 
 })
 // ROUTE 4 SHOW USERLIST
-router.post('/add-passenger', fetchuser, async (req, res) => {
+router.post('/add-passenger', UserProfileMiddleware, async (req, res) => {
   try {
     // copy only schema fields, skipping empty ones
     const passenger = {}
@@ -170,7 +170,7 @@ router.post('/add-passenger', fetchuser, async (req, res) => {
     }
 
     const user = await UserProfile.findByIdAndUpdate(
-      req.user.id,
+      req.user,
       { $push: { passengers: passenger } },
       { new: true, runValidators: true }
     ).select('passengers')
@@ -183,16 +183,16 @@ router.post('/add-passenger', fetchuser, async (req, res) => {
   }
 })
 
-router.get('/passengers', fetchuser, async (req, res) => {
+router.get('/passengers', UserProfileMiddleware, async (req, res) => {
   try {
-    const user = await UserProfile.findById(req.user.id).select('passengers')
+    const user = await UserProfile.findById(req.user).select('passengers')
     if (!user) return res.status(404).json({ message: 'User not found' })
     res.json(user.passengers)
   } catch {
     res.status(500).json({ message: 'Server error' })
   }
 })
-router.put('/update-passenger/:id', fetchuser, async (req, res) => {
+router.put('/update-passenger/:id', UserProfileMiddleware, async (req, res) => {
   const { id } = req.params
   if (!mongoose.isValidObjectId(id)) {
     return res.status(400).json({ message: 'Invalid passenger id' })
@@ -211,7 +211,7 @@ router.put('/update-passenger/:id', fetchuser, async (req, res) => {
 
   try {
     const user = await UserProfile.findOneAndUpdate(
-      { _id: req.user.id, 'passengers._id': id },
+      { _id: req.user, 'passengers._id': id },
       { $set: updates },
       { new: true, runValidators: true }
     ).select('passengers')
@@ -223,12 +223,12 @@ router.put('/update-passenger/:id', fetchuser, async (req, res) => {
     res.status(status).json({ message: status === 400 ? 'Invalid passenger details' : 'Server error' })
   }
 })
-router.delete('/remove-passenger/:id', fetchuser, async (req, res) => {
+router.delete('/remove-passenger/:id', UserProfileMiddleware, async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) {
     return res.status(400).json({ message: 'Invalid passenger id' })
   }
   try {
-    await UserProfile.updateOne({ _id: req.user.id }, { $pull: { passengers: { _id: req.params.id } } })
+    await UserProfile.updateOne({ _id: req.user }, { $pull: { passengers: { _id: req.params.id } } })
     res.json({ success: true })
   } catch {
     res.status(500).json({ message: 'Server error' })
