@@ -22,11 +22,11 @@ const UserPassengerSchema = new Schema({
     isWhatsapp: { type: Boolean },
     whatsappno: { type: String },
     passengerGender: { type: String },
-    passenger_house_number: { type: String},
-    passenger_area: { type: String},
-    passenger_city: { type: String},
-    passenger_state: { type: String},
-    passenger_postal_code: { type: Number},
+    passenger_house_number: { type: String },
+    passenger_area: { type: String },
+    passenger_city: { type: String },
+    passenger_state: { type: String },
+    passenger_postal_code: { type: Number },
 })
 const UserProfileSchema = new Schema({
     name: {
@@ -58,7 +58,9 @@ const UserProfileSchema = new Schema({
     },
     address: [UserAddressSchema],
     passengers: [UserPassengerSchema],
-    user_image: { type: String }
+    user_image: { type: String },
+    gender: { type: String, enum: ['Male', 'Female', 'Other'] },
+    city: { type: String },
 
 })
 module.exports = mongoose.model('userprofileschema', UserProfileSchema)

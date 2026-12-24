@@ -2,10 +2,16 @@ const express = require('express')
 const User = require('../Schema/UserProfileSchema')
 const router = express.Router()
 const bcrypt = require("bcrypt")
+const mongoose=require('mongoose')
 const jwt = require("jsonwebtoken")
 const UserProfileMiddleware = require('../Middleware/UserProfileMiddleware')
 // const fetchuser = require('../middleware/fetchuser')
 const { body, validationResult } = require('express-validator')
+const FIELDS = [
+    'name', 'mobileno', 'passengerAge', 'email', 'isWhatsapp', 'whatsappno',
+    'passengerGender', 'passenger_house_number', 'passenger_area',
+    'passenger_city', 'passenger_state', 'passenger_postal_code'
+]
 
 // ROUTE 1 FOR USER CREATION
 router.post('/user-signup', [
@@ -142,6 +148,7 @@ router.post("/user-login", async (req, res) => {
         res.status(500).json(error)
     }
 })
+
 // ROUTER 3 GET USER DATA
 router.get('/fetch-user-info', UserProfileMiddleware, async (req, res) => {
     try {
@@ -154,85 +161,131 @@ router.get('/fetch-user-info', UserProfileMiddleware, async (req, res) => {
     }
 
 })
+router.put('/update-profile', UserProfileMiddleware, async (req, res) => {
+    try {
+        const updates = {}
+        for (const key of ['name', 'email', 'mobile', 'user_dob', 'gender', 'city']) {
+            const value = req.body[key]
+            if (typeof value === 'string' && value.trim()) updates[key] = value.trim()
+        }
+
+        if (!Object.keys(updates).length) {
+            return res.status(400).json({ message: 'Nothing to update' })
+        }
+        if (updates.name && (updates.name.length < 3 || updates.name.length > 25)) {
+            return res.status(400).json({ message: 'Name must be 3 to 25 characters' })
+        }
+        if (updates.email && !/^\S+@\S+\.\S+$/.test(updates.email)) {
+            return res.status(400).json({ message: 'Enter a valid email' })
+        }
+        if (updates.mobile && !/^\+[1-9]\d{9,14}$/.test(updates.mobile)) {
+            return res.status(400).json({ message: 'Enter the mobile number with country code, e.g. +919876543210' })
+        }
+
+        // email and mobile must not belong to another account
+        for (const key of ['email', 'mobile']) {
+            if (updates[key] && await User.exists({ [key]: updates[key], _id: { $ne: req.user } })) {
+                return res.status(409).json({ message: `This ${key} is already in use` })
+            }
+        }
+
+        const user = await User.findByIdAndUpdate(
+            req.user,
+            { $set: updates },
+            { returnDocument: 'after', runValidators: true }
+        ).select('-password -secert_code -__v')
+
+        if (!user) return res.status(404).json({ message: 'User not found' })
+        res.json(user)
+    } catch (error) {
+        console.error(error)
+        if (error.code === 11000) return res.status(409).json({ message: 'This email is already in use' })
+        res.status(500).json({ message: 'Server error' })
+    }
+})
+
 // ROUTE 4 SHOW USERLIST
 router.post('/add-passenger', UserProfileMiddleware, async (req, res) => {
-  try {
-    // copy only schema fields, skipping empty ones
-    const passenger = {}
-    for (const key of FIELDS) {
-      const value = req.body[key]
-      if (value !== undefined && value !== '') passenger[key] = value
+    try {
+        // copy only schema fields, skipping empty ones
+        const passenger = {}
+        for (const key of FIELDS) {
+            const value = req.body[key]
+            if (value !== undefined && value !== '') passenger[key] = value
+        }
+
+        const age = Number(passenger.passengerAge)
+        if (!passenger.name?.trim() || !passenger.passengerGender || !(age >= 0 && age <= 120)) {
+            return res.status(400).json({ message: 'Name, gender and a valid age are required' })
+        }
+
+        const user = await User.findByIdAndUpdate(
+            req.user,
+            { $push: { passengers: passenger } },
+            { new: true, runValidators: true }
+        ).select('passengers')
+
+        if (!user) return res.status(404).json({ message: 'User not found' })
+        res.status(201).json(user.passengers.at(-1))
+    } catch (error) {
+        const status = ['ValidationError', 'CastError'].includes(error.name) ? 400 : 500
+        console.log(error.message)
+        res.status(status).json({ message: status === 400 ? 'Invalid passenger details' : 'Server error' })
     }
-
-    const age = Number(passenger.passengerAge)
-    if (!passenger.name?.trim() || !passenger.passengerGender || !(age >= 0 && age <= 120)) {
-      return res.status(400).json({ message: 'Name, gender and a valid age are required' })
-    }
-
-    const user = await UserProfile.findByIdAndUpdate(
-      req.user,
-      { $push: { passengers: passenger } },
-      { new: true, runValidators: true }
-    ).select('passengers')
-
-    if (!user) return res.status(404).json({ message: 'User not found' })
-    res.status(201).json(user.passengers.at(-1))
-  } catch (error) {
-    const status = ['ValidationError', 'CastError'].includes(error.name) ? 400 : 500
-    res.status(status).json({ message: status === 400 ? 'Invalid passenger details' : 'Server error' })
-  }
 })
 
 router.get('/passengers', UserProfileMiddleware, async (req, res) => {
-  try {
-    const user = await UserProfile.findById(req.user).select('passengers')
-    if (!user) return res.status(404).json({ message: 'User not found' })
-    res.json(user.passengers)
-  } catch {
-    res.status(500).json({ message: 'Server error' })
-  }
+    try {
+        console.log('enter')
+        const user = await User.findById(req.user).select('passengers')
+        if (!user) return res.status(404).json({ message: 'User not found' })
+        res.json(user.passengers)
+    } catch(err) {
+        console.log(err.message)
+        res.status(500).json({ message: 'Server error' })
+    }
 })
 router.put('/update-passenger/:id', UserProfileMiddleware, async (req, res) => {
-  const { id } = req.params
-  if (!mongoose.isValidObjectId(id)) {
-    return res.status(400).json({ message: 'Invalid passenger id' })
-  }
+    const { id } = req.params
+    if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json({ message: 'Invalid passenger id' })
+    }
 
-  const { name, passengerAge, passengerGender } = req.body
-  const age = Number(passengerAge)
-  if (!String(name || '').trim() || !passengerGender || passengerAge === '' || !(age >= 0 && age <= 120)) {
-    return res.status(400).json({ message: 'Name, gender and a valid age are required' })
-  }
+    const { name, passengerAge, passengerGender } = req.body
+    const age = Number(passengerAge)
+    if (!String(name || '').trim() || !passengerGender || passengerAge === '' || !(age >= 0 && age <= 120)) {
+        return res.status(400).json({ message: 'Name, gender and a valid age are required' })
+    }
 
-  const updates = {}
-  for (const key of FIELDS) {
-    if (req.body[key] !== undefined) updates[`passengers.$.${key}`] = req.body[key]
-  }
+    const updates = {}
+    for (const key of FIELDS) {
+        if (req.body[key] !== undefined) updates[`passengers.$.${key}`] = req.body[key]
+    }
 
-  try {
-    const user = await UserProfile.findOneAndUpdate(
-      { _id: req.user, 'passengers._id': id },
-      { $set: updates },
-      { new: true, runValidators: true }
-    ).select('passengers')
+    try {
+        const user = await User.findOneAndUpdate(
+            { _id: req.user, 'passengers._id': id },
+            { $set: updates },
+            { returnDocument: 'after', runValidators: true }
+        ).select('passengers')
 
-    if (!user) return res.status(404).json({ message: 'Passenger not found' })
-    res.json(user.passengers.id(id))
-  } catch (error) {
-    const status = ['ValidationError', 'CastError'].includes(error.name) ? 400 : 500
-    res.status(status).json({ message: status === 400 ? 'Invalid passenger details' : 'Server error' })
-  }
+        if (!user) return res.status(404).json({ message: 'Passenger not found' })
+        res.json(user.passengers.id(id))
+    } catch (error) {
+        const status = ['ValidationError', 'CastError'].includes(error.name) ? 400 : 500
+        res.status(status).json({ message: status === 400 ? 'Invalid passenger details' : 'Server error' })
+    }
 })
 router.delete('/remove-passenger/:id', UserProfileMiddleware, async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(400).json({ message: 'Invalid passenger id' })
-  }
-  try {
-    await UserProfile.updateOne({ _id: req.user }, { $pull: { passengers: { _id: req.params.id } } })
-    res.json({ success: true })
-  } catch {
-    res.status(500).json({ message: 'Server error' })
-  }
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ message: 'Invalid passenger id' })
+    }
+    try {
+        await User.updateOne({ _id: req.user }, { $pull: { passengers: { _id: req.params.id } } })
+        res.json({ success: true })
+    } catch {
+        res.status(500).json({ message: 'Server error' })
+    }
 })
 
 
@@ -327,17 +380,17 @@ router.get('/showuser', async (req, res) => {
 // })
 
 // router.put('/updatepan/:id', async (req, res) => {
-    // try {
-    //     const { panNumber, panimage } = req.body
-    //     const newpan = {}
-    //     if (panNumber) { newpan.panNumber = panNumber }
-    //     if (panimage) { newpan.panimage = panimage }
-    //     let success = false
-    //     let user = await User.findByIdAndUpdate(req.params.id, { $set: newpan }, { new: true })
-    //     success = true
-    //     res.status(200).json(success)
-    // } catch (error) {
-    //     res.status(400).json(error)
-    // }
+// try {
+//     const { panNumber, panimage } = req.body
+//     const newpan = {}
+//     if (panNumber) { newpan.panNumber = panNumber }
+//     if (panimage) { newpan.panimage = panimage }
+//     let success = false
+//     let user = await User.findByIdAndUpdate(req.params.id, { $set: newpan }, { new: true })
+//     success = true
+//     res.status(200).json(success)
+// } catch (error) {
+//     res.status(400).json(error)
+// }
 // })
 module.exports = router
