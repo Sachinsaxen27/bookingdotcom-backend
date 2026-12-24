@@ -9,88 +9,145 @@ const AdminProfileMiddleware = require('../Middleware/AdminProfileMiddleware')
 const { body, validationResult } = require('express-validator')
 const office = require('../Controllers/OfficeController');
 // ROUTE 1 FOR USER CREATION
+// router.post('/admin-signup', [
+//     body('name')
+//         .trim()
+//         .isLength({ min: 3, max: 25 })
+//         .withMessage('Name must be between 3 and 25 characters'),
+
+//     body('username')
+//         .trim()
+//         .isLength({ min: 6 })
+//         .withMessage('Username must be at least 6 characters'),
+
+//     body('email')
+//         .trim()
+//         .isEmail()
+//         .withMessage('Enter a valid email address'),
+
+//     body('password')
+//         .isLength({ min: 6 })
+//         .withMessage('Password must be at least 6 characters'),
+
+//     body('mobile')
+//         .trim()
+//         .matches(/^\+[1-9]\d{9,14}$/)
+//         .isLength({ min: 10, max: 13 })
+//         .withMessage('Enter a valid international mobile number'),
+//     body('OrganizationName')
+//         .trim()
+//         .isLength({ min: 3, max: 100 })
+//         .withMessage('Organization name must be between 3 and 100 characters')
+// ], async (req, res) => {
+//     let success = false
+//     const errors = validationResult(req);
+//     if (!errors.isEmpty()) {
+//         //  .log(errors)
+//         console.log(errors)
+//         return res.status(400).json({ success, errors: errors.array() });
+//     }
+//     try {
+//         let admin = await Admin.findOne({ mobile: req.body.mobile })
+//         if (admin) {
+//             return res.status(400).json({ success, msg: "Mobile number already exist" });
+//         }
+//         admin = await Admin.findOne({ email: req.body.email })
+//         if (admin) {
+//             return res.status(400).json({ success, msg: "Email number already exist" });
+//         }
+//         admin = await Admin.findOne({ username: req.body.username })
+//         if (admin) {
+//             return res.status(400).json({ success, msg: "Username number already exist" });
+//         }
+//         admin = await Admin.findOne({ OrganizationName: req.body.OrganizationName })
+//         if (admin) {
+//             return res.status(400).json({ success, msg: "Organization already exist" });
+//         }
+//         const salt = await bcrypt.genSalt(10)
+//         const secpass = await bcrypt.hash(req.body.password, salt)
+//         admin = await Admin.create({
+//             name: req.body.name,
+//             password: secpass,
+//             email: req.body.email,
+//             mobile: req.body.mobile,
+//             username: req.body.username,
+//             secret_code: req.body.secret_code,
+//             OrganizationName: req.body.OrganizationName,
+//             adminTransportType: req.body.adminTransportType
+//         })
+//         const data = {
+//             admin: {
+//                 id: admin.id
+//             }
+//         }
+//         const jwt_Sign = process.env.SECRET_SIGN
+//         const jwttoken = jwt.sign(data, jwt_Sign)
+//         success = true
+//         res.status(200).json({ success, jwttoken, msg: "Your account is successfully created" })
+//     } catch (error) {
+//         console.log(error.message)
+//         res.status(500).send(error, "Some Error Occurred")
+//     }
+
+// })
 router.post('/admin-signup', [
-    body('name')
-        .trim()
-        .isLength({ min: 3, max: 25 })
-        .withMessage('Name must be between 3 and 25 characters'),
-
-    body('username')
-        .trim()
-        .isLength({ min: 6 })
-        .withMessage('Username must be at least 6 characters'),
-
-    body('email')
-        .trim()
-        .isEmail()
-        .withMessage('Enter a valid email address'),
-
-    body('password')
-        .isLength({ min: 6 })
-        .withMessage('Password must be at least 6 characters'),
-
-    body('mobile')
-        .trim()
-        .matches(/^\+[1-9]\d{9,14}$/)
-        .isLength({ min: 10, max: 13 })
-        .withMessage('Enter a valid international mobile number'),
-    body('OrganizationName')
-        .trim()
-        .isLength({ min: 3, max: 100 })
-        .withMessage('Organization name must be between 3 and 100 characters')
+    body('name').trim().isLength({ min: 3, max: 25 }).withMessage('Name must be between 3 and 25 characters'),
+    body('username').trim().isLength({ min: 6 }).withMessage('Username must be at least 6 characters'),
+    body('email').trim().isEmail().withMessage('Enter a valid email address'),
+    body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
+    body('mobile').trim().matches(/^\+[1-9]\d{9,14}$/).withMessage('Enter a valid international mobile number'),
+    body('secret_code').isInt({ min: 1 }).withMessage('Secret code must be numbers only'),
+    body('user_dob').optional({ checkFalsy: true }).isISO8601().withMessage('Enter a valid date of birth'),
+    body('OrganizationName').trim().isLength({ min: 3, max: 100 }).withMessage('Organization name must be between 3 and 100 characters'),
+    body('adminTransportType').isIn(['bus', 'train', 'flight']).withMessage('Choose bus, train or flight'),
+    body('HeadOfficeaddress.Office_area').trim().notEmpty().withMessage('Area is required'),
+    body('HeadOfficeaddress.Office_city').trim().notEmpty().withMessage('City is required'),
+    body('HeadOfficeaddress.Office_state').trim().notEmpty().withMessage('State is required'),
+    body('HeadOfficeaddress.postal_code').isInt({ min: 1 }).withMessage('Postal code must be numbers only'),
+    body('HeadOfficeaddress.OrganizationContact').optional({ checkFalsy: true }).isInt({ min: 1 }).withMessage('Contact number must be numbers only'),
+    body('HeadOfficeaddress.Organization_Office_Address').optional({ checkFalsy: true }).trim().isLength({ max: 200 }).withMessage('Street address is too long'),
 ], async (req, res) => {
-    let success = false
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-        //  .log(errors)
-        console.log(errors)
-        return res.status(400).json({ success, errors: errors.array() });
+        return res.status(400).json({ success: false, message: errors.array()[0].msg, errors: errors.array() });
     }
     try {
-        let admin = await Admin.findOne({ mobile: req.body.mobile })
-        if (admin) {
-            return res.status(400).json({ success, msg: "Mobile number already exist" });
-        }
-        admin = await Admin.findOne({ email: req.body.email })
-        if (admin) {
-            return res.status(400).json({ success, msg: "Email number already exist" });
-        }
-        admin = await Admin.findOne({ username: req.body.username })
-        if (admin) {
-            return res.status(400).json({ success, msg: "Username number already exist" });
-        }
-        admin = await Admin.findOne({ OrganizationName: req.body.OrganizationName })
-        if (admin) {
-            return res.status(400).json({ success, msg: "Organization already exist" });
-        }
-        const salt = await bcrypt.genSalt(10)
-        const secpass = await bcrypt.hash(req.body.password, salt)
-        admin = await Admin.create({
-            name: req.body.name,
-            // secert_code: req.body.secert_code,
-            password: secpass,
-            email: req.body.email,
-            mobile: req.body.mobile,
-            username: req.body.username,
-            secret_code: req.body.secret_code,
-            OrganizationName: req.body.OrganizationName,
-            adminTransportType: req.body.adminTransportType
-        })
-        const data = {
-            admin: {
-                id: admin.id
-            }
-        }
-        const jwt_Sign = process.env.SECRET_SIGN
-        const jwttoken = jwt.sign(data, jwt_Sign)
-        success = true
-        res.status(200).json({ success, jwttoken, msg: "Your account is successfully created" })
-    } catch (error) {
-        console.log(error.message)
-        res.status(500).send(error, "Some Error Occurred")
-    }
+        const { name, username, email, mobile, password, OrganizationName, adminTransportType, user_dob } = req.body;
 
-})
+        const existing = await Admin.findOne({ $or: [{ mobile }, { email }, { username }, { OrganizationName }] }).lean();
+        if (existing) {
+            const what = existing.mobile === mobile ? 'Mobile number'
+                : existing.email === email ? 'Email'
+                    : existing.username === username ? 'Username' : 'Organization';
+            return res.status(400).json({ success: false, message: `${what} already exists`, msg: `${what} already exists` });
+        }
+
+        const h = req.body.HeadOfficeaddress; // only these fields are copied
+        const headOffice = {
+            OrganizationContact: h.OrganizationContact ? Number(h.OrganizationContact) : undefined,
+            Organization_Office_Address: h.Organization_Office_Address,
+            Office_area: h.Office_area,
+            Office_city: h.Office_city,
+            Office_state: h.Office_state,
+            postal_code: Number(h.postal_code),
+            addresstype: 'HeadOffice',
+        };
+
+        const salt = await bcrypt.genSalt(10);
+        const admin = await Admin.create({
+            name, username, email, mobile, user_dob, OrganizationName, adminTransportType,
+            password: await bcrypt.hash(password, salt),
+            secret_code: Number(req.body.secret_code),
+            HeadOfficeaddress: [headOffice], // one head office; local offices are added later
+        });
+
+        const jwttoken = jwt.sign({ admin: { id: admin.id } }, process.env.SECRET_SIGN);
+        res.status(200).json({ success: true, jwttoken, message: 'Your account is successfully created', msg: 'Your account is successfully created' });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: 'Some error occurred', msg: 'Some error occurred' });
+    }
+});
 // ROUTER 2 FOR USER LOGIN
 router.post("/admin-login", async (req, res) => {
     // For Checking the error or not in your send data
