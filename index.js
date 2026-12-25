@@ -7,10 +7,15 @@ const cors = require('cors')
 
 const app = express()
 const port = 5000
+const allowedOrigins = [
+    "https://bookingdotcom-frontend.vercel.app",
+    "https://bookingdotcom-admin-frontend.vercel.app"
+];
+
 app.use(cors({
     origin: (origin, callback) => {
 
-        // Allow requests without an origin
+        // Allow requests without an origin (Postman, Thunder Client, etc.)
         if (!origin) return callback(null, true);
 
         // Allow any localhost port
@@ -18,17 +23,25 @@ app.use(cors({
             return callback(null, true);
         }
 
-        // Allow Vercel frontend
-        if (origin === "https://bookingdotcom-frontend.vercel.app") {
+        // Allow both user and admin frontends
+        if (allowedOrigins.includes(origin)) {
             return callback(null, true);
         }
 
         callback(new Error(`Not allowed by CORS: ${origin}`));
     },
+
     credentials: true,
+
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type","Auth-Token","Authorization"]
+
+    allowedHeaders: [
+        "Content-Type",
+        "Auth-Token",
+        "Authorization"
+    ]
 }));
+
 app.use(express.json({ limit: "10mb", extended: true }))
 app.use(express.urlencoded({ limit: "10mb", extended: true, parameterLimit: 50000 }))
 
