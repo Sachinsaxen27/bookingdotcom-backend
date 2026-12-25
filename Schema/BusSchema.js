@@ -33,12 +33,6 @@ const BusSchema = new Schema({
     busSittingSeat: {
         type: Number,
     },
-    // busavailableseat:{
-    //     type:Number
-    // },
-    // busbookedseat:{
-    //     type:Number
-    // },
     busamenities: {
         type: [String],
         required: true
